@@ -70,29 +70,64 @@
 #' # For lag = 1 and minimum window = 20
 #' rsim_20 <- radf(sim_data, minw = 20, lag = 1)
 #' }
-radf <- function(data, minw = NULL, lag = 0L) {
+#######################################################
+radf <- function(data,
+                 minw = NULL,
+                 lag = 0L,
+                 lagset = NULL) {
   x <- parse_data(data)
   minw <- minw %||% psy_minw(data)
   nc <- ncol(x)
 
   assert_na(x)
   assert_positive_int(minw, greater_than = 2)
-  assert_positive_int(lag, strictly = FALSE)
 
-  pointer <- nrow(x) - minw - lag
+  # Convert both APIs to one internal explicit lag vector:
+  # lag = 2          -> c(1L, 2L)
+  # lagset = c(1, 4) -> c(1L, 4L)
+  effective_lagset <- normalize_lagset(
+    lag = lag,
+    lagset = lagset
+  )
+
+  maxlag <- if (length(effective_lagset) == 0L) {
+    0L
+  } else {
+    max(effective_lagset)
+  }
+
+  # rls_gsadf only uses this argument to choose between its
+  # unaugmented and augmented regression implementations.
+  augmented <- as.integer(length(effective_lagset) > 0L)
+
+  pointer <- nrow(x) - minw - maxlag
   snames <- colnames(x)
-  adf <- sadf <- gsadf <- drop(matrix(0, 1, nc, dimnames = list(NULL, snames)))
-  badf <- bsadf <- matrix(0, pointer, nc, dimnames = list(NULL, snames))
 
-  for (i in 1:nc) {
-    yxmat <- unroot(x[, i], lag = lag)
-    results <- rls_gsadf(yxmat, min_win = minw, lag = lag)
+  adf <- sadf <- gsadf <-
+    drop(matrix(0, 1, nc, dimnames = list(NULL, snames)))
 
-    badf[, i] <- results[1:pointer]
-    adf[i] <- results[pointer + 1]
-    sadf[i] <- results[pointer + 2]
-    gsadf[i] <- results[pointer + 3]
-    bsadf[, i] <- results[-c(1:(pointer + 3))]
+  badf <- bsadf <-
+    matrix(0, pointer, nc, dimnames = list(NULL, snames))
+
+  for (i in seq_len(nc)) {
+    yxmat <- build_design_matrix(
+      x[, i],
+      lagset = effective_lagset
+    )
+
+    results <- rls_gsadf(
+      yxmat,
+      min_win = minw,
+      lag = augmented
+    )
+
+    badf[, i] <- results[seq_len(pointer)]
+    adf[i] <- results[pointer + 1L]
+    sadf[i] <- results[pointer + 2L]
+    gsadf[i] <- results[pointer + 3L]
+    bsadf[, i] <- results[
+      seq.int(pointer + 4L, length(results))
+    ]
   }
 
   bsadf_panel <- apply(bsadf, 1, mean)
@@ -112,11 +147,17 @@ radf <- function(data, minw = NULL, lag = 0L) {
       index = index(x),
       series_names = snames,
       minw = minw,
-      lag = lag,
+      lag = maxlag,
+      lagset = effective_lagset,
       n = nrow(x)
     ) %>%
     add_class("radf_obj")
 }
+
+
+
+###############################################################
+
 
 #' @export
 print.radf_obj <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
