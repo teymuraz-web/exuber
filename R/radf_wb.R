@@ -1,20 +1,72 @@
 
-
-# DGP_PS ------------------------------------------------------------------
-
-
 #' @importFrom stats coefficients residuals
-adf_res <- function(x, adflag = 0, type = c("fixed", "aic", "bic")) {
+
+adf_res <- function(x,
+                    adflag = 0L,
+                    adflagset = NULL,
+                    type = c("fixed", "aic", "bic")) {
+
   x <- as.matrix(x)
   type <- match.arg(type)
-  if(type != "fixed") {
-    adflag <- lag_select(x, criterion = type, max_lag = adflag)
+
+  if (!is.null(adflagset) && type != "fixed") {
+    stop(
+      "`adflagset` is only supported when `type = \"fixed\"`.",
+      call. = FALSE
+    )
   }
-  yxmat <- as.data.frame(unroot_adf_null(x, adflag))
-  reg <- lm(dy ~ ., data = yxmat[,-2, drop = FALSE])
-  list(beta = coefficients(reg), res = residuals(reg))
+
+  if (is.null(adflagset)) {
+    assert_positive_int(adflag, strictly = FALSE)
+
+    if (type != "fixed") {
+      adflag <- lag_select(
+        x,
+        criterion = type,
+        max_lag = adflag
+      )
+    }
+
+    effective_adflagset <- normalize_lagset(
+      lag = adflag,
+      lagset = NULL
+    )
+  } else {
+    effective_adflagset <- normalize_lagset(
+      lag = 0L,
+      lagset = adflagset
+    )
+  }
+
+  yxmat <- as.data.frame(
+    unroot_adf_null(
+      x,
+      lagset = effective_adflagset
+    )
+  )
+
+  # Remove the explicit constant column because lm() supplies
+  # an intercept automatically.
+  reg <- lm(
+    dy ~ .,
+    data = yxmat[, -2, drop = FALSE]
+  )
+
+  list(
+    beta = coefficients(reg),
+    res = residuals(reg),
+    adflag = if (length(effective_adflagset) == 0L) {
+      0L
+    } else {
+      max(effective_adflagset)
+    },
+    adflagset = effective_adflagset
+  )
 }
 
+
+
+#################################################################################################
 radf_wb_dgp_ps <- function(y, adflag = 0, type = "fixed", tb = NULL) {
 
   result <- adf_res(y, adflag = adflag, type)
