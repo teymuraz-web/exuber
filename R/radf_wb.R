@@ -352,8 +352,16 @@ radf_wb_cv2 <- function(data, minw = NULL, nboot = 500L, adflag = 0,adflagset = 
                         type = c("fixed", "aic", "bic"), tb = NULL, seed = NULL) {
 
   type <- match.arg(type)
-  results <- radf_wb_ps(data, minw = minw, nboot = nboot, adflag = adflag,adflagset = NULL,
-                        type = type, tb = tb, seed = seed)
+  results <- radf_wb_ps(
+    data,
+    minw = minw,
+    nboot = nboot,
+    adflag = adflag,
+    adflagset = adflagset,
+    type = type,
+    tb = tb,
+    seed = seed
+  )
 
   pcnt <- c(0.9, 0.95, 0.99)
   adf_crit   <- apply(results$adf, 2, quantile, probs = pcnt) %>% t()
