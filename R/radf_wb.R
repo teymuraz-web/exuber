@@ -63,54 +63,93 @@ adf_res <- function(x,
     adflagset = effective_adflagset
   )
 }
+##########################################################
+
+radf_wb_dgp_ps <- function(y,
+                           adflag = 0L,
+                           adflagset = NULL,
+                           type = "fixed",
+                           tb = NULL) {
+
+  result <- adf_res(
+    y,
+    adflag = adflag,
+    adflagset = adflagset,
+    type = type
+  )
+
+  beta <- result$beta
+  eps <- result$res
+  lagset <- result$adflagset
+  maxlag <- result$adflag
+
+  lagset <- result$lagset %||% result$adflagset
+
+  if (is.null(lagset)) {
+    lagset <- normalize_lagset(
+      lag = adflag,
+      lagset = adflagset
+    )
+  }
+
+  maxlag <- result$maxlag %||%
+    result$adflag %||%
+    if (length(lagset) == 0L) 0L else max(lagset)
+
+  maxlag <- as.integer(maxlag)
+
+  dy <- diff(y)
+  nr <- length(dy)
+
+  if (!is.null(tb)) {
+    nr <- tb - 1L
+  }
+
+  if (nr <= maxlag + 1L) {
+    stop(
+      "Sample is too short for the requested lag structure.",
+      call. = FALSE
+    )
+  }
+
+  rN <- sample(
+    seq_len(nr - maxlag),
+    replace = TRUE
+  )
+
+  wn <- rnorm(nr)
+  dyb <- numeric(nr)
+
+  if (maxlag > 0L) {
+    dyb[seq_len(maxlag)] <- dy[seq_len(maxlag)]
+  }
+
+  start_i <- maxlag + 1L
+  end_i <- nr - 1L
+
+  if (start_i <= end_i) {
+    for (i in seq.int(start_i, end_i)) {
+      innovation <-
+        wn[i - maxlag] * eps[rN[i - maxlag]]
+
+      if (length(lagset) == 0L) {
+        dyb[i] <- innovation
+      } else {
+        lag_values <- dyb[i - lagset]
+
+        dyb[i] <-
+          sum(lag_values * beta[-1L]) +
+          innovation
+      }
+    }
+  }
+
+  cumsum(c(y[1], dyb))
+}
 
 
 
 #################################################################################################
-radf_wb_dgp_ps <- function(y, adflag = 0, type = "fixed", tb = NULL) {
-
-  result <- adf_res(y, adflag = adflag, type)
-  beta   <- result$beta
-  eps    <- result$res
-
-  dy <- diff(y)
-  nr <- length(dy)
-  if(!is.null(tb)) {
-    nr <- tb - 1
-  }
-
-  rN <- sample(1:(nr-adflag), replace = TRUE)
-  wn <- rnorm(nr)
-
-  dyb <- vector("numeric",  nr)
-  dyb[1:adflag] <- dy[1:adflag]
-
-  # TODO make it easier to simulate the dgp
-  # epstar <- sample(eps, replace = TRUE)
-  # w <- rnorm(nr)
-  # if(adflag == 0) {
-  #   dyb <- epstar * w
-  # }else{
-  #   x <- unroot_adf_null(as.matrix(y), lag = 1)[,-(1:2)]
-  #   dyb <- filter(x %*% beta[-1] + epstar, method = "rec")
-  # }
-
-  if (adflag == 0) {
-    for (i in (adflag + 1):(nr - 1)) {
-      dyb[i] <- wn[i - adflag] * eps[rN[i - adflag]]
-    }
-  } else if (adflag > 0) {
-    x <- matrix(0, nrow = nr - 1, ncol = adflag)
-    for (i in (adflag + 1):(nr - 1)) {
-      for( k in 1:adflag){
-        x[i, k] <- dyb[i-k]
-      }
-      dyb[i] <- x[i,] %*% beta[-1] + wn[i - adflag] * eps[rN[i - adflag]]
-    }
-  }
-  yb <- cumsum(c(y[1], dyb))
-  yb
-}
 
 
 lag_select <- function(data, criterion = c("aic", "bic"), max_lag = 8) {
@@ -162,15 +201,27 @@ lag_select_table <- function(data, max_lag) {
 # seed = NULL
 # radf_wb_cv2(sim_data, minw, nboot, lag, tb = NULL)
 
-radf_wb_ps <- function(data, minw, nboot, adflag, type, tb = NULL, seed = NULL) {
 
+radf_wb_ps <- function(data,
+                         minw,
+                         nboot,
+                         adflag,
+                         adflagset = NULL,
+                         type,
+                         tb = NULL,
+                         seed = NULL){
   y <- parse_data(data)
   assert_na(y)
   minw <- minw %||% psy_minw(data)
   assert_positive_int(minw, greater_than = 2)
   assert_positive_int(nboot, greater_than = 2)
   assert_positive_int(adflag, FALSE)
-
+  if (!is.null(adflagset)) {
+    adflagset <- normalize_lagset(
+      lag = 0L,
+      lagset = adflagset
+    )
+  }
   nc <- ncol(y)
   nr <- nrow(y)
   if(!is.null(tb)) {
@@ -208,7 +259,13 @@ radf_wb_ps <- function(data, minw, nboot, adflag, type, tb = NULL, seed = NULL) 
       .inorder = FALSE
     ) %fun% {
       if (show_pb && !do_par) pb$tick()
-      ystar <- radf_wb_dgp_ps(y[, j, drop = TRUE], adflag, tb = tb, type = type)
+      ystar <- radf_wb_dgp_ps(
+        y[, j, drop = TRUE],
+        adflag = adflag,
+        adflagset = adflagset,
+        tb = tb,
+        type = type
+      )
       yxmat <- unroot(ystar)
       rls_gsadf(yxmat, min_win = minw)
     }
@@ -291,11 +348,11 @@ radf_wb_ps <- function(data, minw, nboot, adflag, type, tb = NULL, seed = NULL) 
 #'
 #' autoplot(wdist)
 #' }
-radf_wb_cv2 <- function(data, minw = NULL, nboot = 500L, adflag = 0,
+radf_wb_cv2 <- function(data, minw = NULL, nboot = 500L, adflag = 0,adflagset = NULL,
                         type = c("fixed", "aic", "bic"), tb = NULL, seed = NULL) {
 
   type <- match.arg(type)
-  results <- radf_wb_ps(data, minw = minw, nboot = nboot, adflag = adflag,
+  results <- radf_wb_ps(data, minw = minw, nboot = nboot, adflag = adflag,adflagset = NULL,
                         type = type, tb = tb, seed = seed)
 
   pcnt <- c(0.9, 0.95, 0.99)
@@ -546,3 +603,4 @@ radf_wb_distr <- function(data, minw = NULL, nboot = 500L, dist_rad = FALSE, see
     add_class("radf_distr", "wb_distr")
 }
 
+getwd()
