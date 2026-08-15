@@ -80,11 +80,62 @@ radf_wb_lag_select <- function(
     selected = candidate_lags %in% selected_lags
   )
 
+  ## ------------------------------------------------------------
+  ## Joint bootstrap lag states
+  ## ------------------------------------------------------------
+
+  state_labels <- apply(
+    selected,
+    1L,
+    function(x) {
+
+      lags <- which(x)
+
+      if (length(lags) == 0L) {
+        "none"
+      } else {
+        paste(
+          lags,
+          collapse = ","
+        )
+      }
+    }
+  )
+
+  bootstrap_states <- data.frame(
+    bootstrap_id = seq_len(nboot),
+    state = state_labels,
+    model_size = rowSums(selected),
+    stringsAsFactors = FALSE
+  )
+
+  state_counts <- sort(
+    table(state_labels),
+    decreasing = TRUE
+  )
+
+  state_frequencies <- data.frame(
+    state = names(state_counts),
+    count = as.integer(state_counts),
+    probability = as.numeric(state_counts) / nboot,
+    stringsAsFactors = FALSE
+  )
+
+  state_frequencies$cumulative_probability <-
+    cumsum(state_frequencies$probability)
+
   structure(
     list(
       frequencies = frequencies,
-      selected_lags = as.integer(selected_lags),
+      selected_lags = selected_lags,
+
+      ## Existing bootstrap selection matrix
       selection_matrix = selected,
+
+      ## New joint-state outputs
+      bootstrap_states = bootstrap_states,
+      state_frequencies = state_frequencies,
+
       max_lag = max_lag,
       nboot = nboot,
       alpha = alpha,
@@ -94,3 +145,4 @@ radf_wb_lag_select <- function(
     class = "radf_wb_lag_select"
   )
 }
+
