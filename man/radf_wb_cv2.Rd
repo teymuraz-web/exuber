@@ -10,6 +10,7 @@ radf_wb_cv2(
   minw = NULL,
   nboot = 500L,
   adflag = 0,
+  adflagset = NULL,
   type = c("fixed", "aic", "bic"),
   tb = NULL,
   seed = NULL
@@ -37,6 +38,14 @@ vector or matrix, or a data.frame. The object should not have any NA values.}
 \item{adflag}{A positive integer. Number of lags when type is "fixed" or number
 of max lags when type is either "aic" or "bic".}
 
+\item{adflagset}{An optional numeric vector of positive integer-valued
+differenced lags used consistently in the bootstrap null data-generating
+process and in the statistic computed from every generated path. The values
+are sorted and deduplicated. This explicit sparse specification is supported
+only when \code{type = "fixed"}; using it with \code{type = "aic"} or \code{"bic"}
+raises an error. To match a sparse \code{\link[=radf]{radf()}} fit, use the same explicit lag
+set for \code{lagset} and \code{adflagset}, and use the same minimum window.}
+
 \item{type}{Character. "fixed" for fixed lag, "aic" or "bic" for automatic lag
 selection according to the criterion.}
 
@@ -51,14 +60,26 @@ the parallel and non-parallel option, even if they have the same seed.}
 }
 \value{
 For \code{radf_wb_cv2} a list that contains the critical values for the ADF,
-BADF, BSADF and GSADF tests. For \code{radf_wb_distr} a list that
+BADF, SADF, BSADF and GSADF tests. For \code{radf_wb_distr2} a list that
 contains the ADF, SADF and GSADF distributions.
 }
 \description{
-\code{radf_wb_cv} performs the Phillips & Shi (2020) wild bootstrap re-sampling
+\code{radf_wb_cv2} performs the Phillips & Shi (2020) wild bootstrap re-sampling
 scheme, which is asymptotically robust to non-stationary volatility, to
 generate critical values for the recursive unit root tests. \code{radf_wb_distr2}
 computes the distribution.
+}
+\details{
+For a fixed sparse specification, the observed statistic, bootstrap
+null data-generating process, and bootstrap statistic must use the same lag
+set. For example, an observed fit with \code{lagset = c(1L, 4L)} is matched by
+\code{adflagset = c(1L, 4L)} and \code{type = "fixed"}. This function supports a single
+fixed lag specification for the full call; it does not select or vary sparse
+lag sets over time.
+
+\code{radf_wb_cv2()} and \code{radf_wb_distr2()} implement the Phillips--Shi family.
+The separately supported \code{radf_wb_cv()} and \code{radf_wb_distr()} functions
+implement the Harvey--Leybourne--Sollis--Taylor family.
 }
 \examples{
 \donttest{
@@ -71,6 +92,17 @@ tidy(wb)
 wb2 <- radf_wb_cv2(sim_data, nboot = 600, minw = 20)
 
 tidy(wb2)
+
+# Use the same sparse lag set for the observed fit and both bootstrap stages
+sparse_fit <- radf(sim_data, lagset = c(1L, 4L))
+sparse_cv <- radf_wb_cv2(
+  sim_data,
+  minw = attr(sparse_fit, "minw"),
+  nboot = 29L,
+  adflagset = c(1L, 4L),
+  type = "fixed",
+  seed = 756L
+)
 
 # Simulate distribution
 wdist <- radf_wb_distr(sim_data)

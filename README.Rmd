@@ -10,7 +10,8 @@ output:
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
-  fig.path = "man/figures/"
+  fig.path = "man/figures/",
+  warning = FALSE
 )
 ```
 
@@ -51,7 +52,8 @@ for individual and panel estimation. The estimation can parse data from multiple
 There are several options for generating critical values:
 
 * `radf_mc_cv()`: Monte Carlo
-* `radf_wb_cv()`: Wild Bootstrap
+* `radf_wb_cv()`: Harvey--Leybourne--Sollis--Taylor Wild Bootstrap
+* `radf_wb_cv2()`: Phillips--Shi Wild Bootstrap, including fixed sparse lags
 * `radf_sb_cv()`: Sieve Bootstrap (Panel)
 
 On default `exuber` will use Monte Carlo simulated critical values if no other option is provided. The package offers these critical values in the form of `data` (up to 600 observations), that are obtained with the `mc_cv()` function.
@@ -101,6 +103,42 @@ datestamp(rsim_data)
 autoplot(rsim_data)
 
 ```
+
+### Sparse lag specifications
+
+**exuber-sparse is a fork of the R package exuber** that supports explicit
+sparse augmentation-lag sets while retaining the package name `exuber` in R
+code. Use `lagset` to include specific differenced lags:
+
+```{r sparse-lags}
+fit_sparse <- radf(sim_data, lagset = c(1L, 4L))
+attr(fit_sparse, "lagset")
+```
+
+Here only lags 1 and 4 are included. In contrast, `lag = 2L` is the ordinary
+contiguous specification containing lags 1 and 2 and is equivalent to
+`lagset = 1:2`.
+
+For fixed sparse inference, use the same lag set and minimum window for the
+observed statistic and its bootstrap critical values:
+
+```{r sparse-cv, eval=FALSE}
+sparse_cv <- radf_wb_cv2(
+  sim_data,
+  minw = attr(fit_sparse, "minw"),
+  nboot = 29L,
+  adflagset = c(1L, 4L),
+  type = "fixed",
+  seed = 756L
+)
+
+autoplot(fit_sparse, cv = sparse_cv)
+```
+
+Thus lags 1 and 4 are used in the observed RADF/BSADF statistic, the bootstrap
+null data-generating process, and the statistic computed from every bootstrap
+path. See `vignette("sparse-lags", package = "exuber")` for BSADF extraction,
+reproducibility, plotting, and sample-size considerations.
 
 ---
 

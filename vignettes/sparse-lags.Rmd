@@ -1,0 +1,165 @@
+---
+title: "Sparse lag specifications in exuber-sparse"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Sparse lag specifications in exuber-sparse}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  message = FALSE
+)
+library(exuber)
+```
+
+## Overview
+
+exuber-sparse is a fork of the R package exuber. The installed R package and
+namespace remain `exuber`, while this fork adds explicit sparse augmentation
+lags to recursive ADF estimation and fixed wild-bootstrap critical values.
+This vignette describes the stable public package workflow.
+
+## `lag` versus `lagset`
+
+`lag` is a conventional contiguous order. `lag = 3L` includes differenced
+lags 1, 2, and 3. `lagset` lists the included differenced lags explicitly:
+
+- `lagset = 3L` includes only lag 3.
+- `lagset = 1:3` includes lags 1, 2, and 3.
+- `lagset = c(1L, 4L)` includes only lags 1 and 4.
+
+Explicit sets are sorted and deduplicated. They must be numeric,
+integer-valued, positive, and contain no missing values. An empty set requests
+no augmentation lags. Do not supply `lagset` together with a nonzero `lag`.
+
+## Basic sparse RADF
+
+The code uses the package name `exuber`:
+
+```{r basic-sparse}
+sparse_fit <- radf(sim_data, lagset = c(1L, 4L))
+attr(sparse_fit, "lagset")
+attr(sparse_fit, "lag")
+```
+
+The `lagset` attribute is the exact normalized set. For a sparse fit, the
+`lag` attribute records the maximum included lag, not the complete set.
+
+## Non-contiguous lag sets
+
+With `lagset = c(1L, 4L)`, the regression includes differenced lags 1 and 4
+without implicitly adding lags 2 or 3. Internally, the design is embedded far
+enough to align lag 4 and then retains only the requested columns. The design
+constructor does not choose or select a model.
+
+## Sparse BSADF extraction
+
+`radf()` returns ADF, BADF, SADF, BSADF, and GSADF statistics. For a univariate
+fit, the endpoint BSADF value can be extracted from the last row of the first
+series:
+
+```{r bsadf-extraction}
+endpoint_bsadf <- tail(sparse_fit$bsadf[, 1L], 1L)
+endpoint_bsadf
+```
+
+Sparse embedding changes the number of available recursive endpoints. When
+combining BSADF values with dates, use the object index and package tidiers, or
+otherwise validate endpoint alignment rather than assuming an unadjusted row
+position.
+
+## Contiguous compatibility
+
+An explicit complete set retains conventional behavior. The tested
+equivalence is `lag = 2L` versus `lagset = 1:2`:
+
+```{r contiguous-compatibility}
+fit_order <- radf(sim_data, lag = 2L)
+fit_set <- radf(sim_data, lagset = 1:2)
+isTRUE(all.equal(fit_order$bsadf, fit_set$bsadf))
+```
+
+This differs from `lagset = 2L`, which includes only differenced lag 2.
+
+## Fixed sparse bootstrap critical values
+
+`radf_wb_cv2()` implements the Phillips--Shi wild-bootstrap family and accepts
+`adflagset` for a fixed sparse specification. Use the same explicit set and
+minimum window as the observed sparse fit. The lag set is applied consistently
+to the bootstrap null data-generating process and to the statistic computed
+from every generated path. In other words,
+
+```text
+observed statistic lag set = bootstrap DGP lag set = bootstrap statistic lag set
+```
+
+`adflagset` is supported only with `type = "fixed"`. The example is not
+evaluated while building this vignette because it performs stochastic
+bootstrap work; the call uses an explicit seed for reproducibility.
+
+```{r sparse-cv, eval=FALSE}
+sparse_cv <- radf_wb_cv2(
+  sim_data,
+  minw = attr(sparse_fit, "minw"),
+  nboot = 29L,
+  adflagset = c(1L, 4L),
+  type = "fixed",
+  seed = 756L
+)
+```
+
+## Minimum-window and sample considerations
+
+When `minw` is omitted, `radf()` uses the general PSY rule implemented by
+`psy_minw()`: `floor((0.01 + 1.8 / sqrt(n)) * n)`. Sparse augmentation adds a
+separate feasibility consideration. A nonempty set whose maximum lag is `p`
+loses `p + 1` leading observations while constructing the differenced response
+and regressors, and the recursive output length is based on
+`n - minw - p`.
+
+Therefore, two sets with the same number of included lags can have different
+usable sample lengths. Choose `minw` and `lagset` so recursive regressions have
+enough observations for the intercept, lagged level, and selected differenced
+lags. The general PSY rule alone is not a complete feasibility guarantee for a
+short sample or a high maximum sparse lag.
+
+## Plotting with supported package `autoplot()`
+
+Use the package's supported `autoplot()` method. When drawing inference from a
+sparse fit, supply critical values generated for the matching sparse fixed
+specification:
+
+```{r sparse-plot, eval=FALSE}
+autoplot(sparse_fit, cv = sparse_cv, nonrejected = TRUE)
+```
+
+## Reproducibility and seeds
+
+`radf()` itself is deterministic for fixed input. Bootstrap critical values
+are stochastic: pass an explicit integer `seed` when reproducibility is
+required. As documented for the bootstrap functions, parallel and
+non-parallel execution can differ even when given the same seed.
+
+## Limitations
+
+The verified sparse BSADF computation chain is:
+
+```text
+radf()
+  -> normalize_lagset()
+  -> build_design_matrix()
+  -> rls_gsadf()
+  -> BSADF in the returned radf object
+```
+
+`lagset` controls the observed design, while the matching fixed `adflagset`
+controls both bootstrap stages. These arguments specify lags; they do not
+perform model selection. Sparse `adflagset` critical values require
+`type = "fixed"`, and no public preflight function guarantees feasibility for
+every high-lag, short-sample combination. A call uses one fixed lag set for the
+full sample; time-varying sparse specifications are not supported by this
+public workflow.

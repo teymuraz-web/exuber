@@ -1,3 +1,32 @@
+# Unreleased
+
+## Sparse lag support
+
+* `radf()` now documents its implemented `lagset` argument for explicitly
+  including sparse, potentially non-contiguous differenced lags. Ordinary
+  contiguous `lag` behavior remains supported.
+* `radf_wb_cv2()` now documents its implemented `adflagset` argument for fixed
+  sparse bootstrap critical values. Sparse `adflagset` specifications require
+  `type = "fixed"` and are not combined with AIC or BIC selection.
+* Fixed sparse bootstrap inference now uses the same lag set for the observed
+  statistic, bootstrap null data-generating process, and statistic computed
+  from every bootstrap path. Match `radf(..., lagset = L)` with
+  `radf_wb_cv2(..., adflagset = L, type = "fixed")` and the same minimum window.
+* Documentation distinguishes the supported Harvey--Leybourne--Sollis--Taylor
+  wild-bootstrap functions (`radf_wb_cv()` and `radf_wb_distr()`) from the
+  Phillips--Shi functions (`radf_wb_cv2()` and `radf_wb_distr2()`).
+* Sparse RADF and BSADF designs retain only the requested differenced-lag
+  columns. Their alignment and leading row loss are governed by the maximum
+  included lag.
+* Added sparse-lag documentation, examples, compatibility tests, and a
+  dedicated vignette covering BSADF extraction and supported `autoplot()` use.
+* Reconciled public examples and reference documentation with the validated
+  fixed sparse workflow.
+* The bootstrap-stability lag selector remains internal and is not part of the
+  public API. High maximum lags can make short recursive samples infeasible;
+  the general `psy_minw()` rule is not a complete sparse-design preflight
+  guarantee.
+
 # exuber 1.1.0
 
 * Fixed \link{} targets not in the package itself nor in the base packages to

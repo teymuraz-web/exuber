@@ -16,7 +16,9 @@ vector or matrix, or a data.frame. The object should not have any NA values.}
 \item{minw}{A positive integer. The minimum window size (default =
 \eqn{(0.01 + 1.8/\sqrt(T))T}{(0.01 + 1.8 / \sqrtT)T}, where T denotes the sample size).}
 
-\item{lag}{A non-negative integer. The lag length of the Augmented Dickey-Fuller regression (default = 0L).}
+\item{lag}{A non-negative integer. The conventional contiguous lag order of
+the Augmented Dickey-Fuller regression (default = 0L). For example,
+\code{lag = 3L} includes differenced lags 1, 2, and 3.}
 
 \item{nboot}{A positive integer. Number of bootstraps (default = 500L).}
 

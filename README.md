@@ -56,7 +56,9 @@ index.
 There are several options for generating critical values:
 
 - `radf_mc_cv()`: Monte Carlo
-- `radf_wb_cv()`: Wild Bootstrap
+- `radf_wb_cv()`: Harvey–Leybourne–Sollis–Taylor Wild Bootstrap
+- `radf_wb_cv2()`: Phillips–Shi Wild Bootstrap, including fixed sparse
+  lags
 - `radf_sb_cv()`: Sieve Bootstrap (Panel)
 
 On default `exuber` will use Monte Carlo simulated critical values if no
@@ -106,10 +108,10 @@ rsim_data <- radf(sim_data)
 summary(rsim_data)
 #> Using `radf_crit` for `cv`.
 #> 
-#> ── Summary (minw = 19, lag = 0) ─────────────────── Monte Carlo (nrep = 2000) ──
+#> -- Summary (minw = 19, lag = 0) ------------------- Monte Carlo (nrep = 2000) --
 #> 
 #> psy1 :
-#> # A tibble: 3 × 5
+#> # A tibble: 3 x 5
 #>   stat  tstat   `90`    `95`  `99`
 #>   <fct> <dbl>  <dbl>   <dbl> <dbl>
 #> 1 adf   -2.46 -0.413 -0.0812 0.652
@@ -117,7 +119,7 @@ summary(rsim_data)
 #> 3 gsadf  5.19  1.71   1.97   2.57 
 #> 
 #> psy2 :
-#> # A tibble: 3 × 5
+#> # A tibble: 3 x 5
 #>   stat  tstat   `90`    `95`  `99`
 #>   <fct> <dbl>  <dbl>   <dbl> <dbl>
 #> 1 adf   -2.86 -0.413 -0.0812 0.652
@@ -125,7 +127,7 @@ summary(rsim_data)
 #> 3 gsadf  7.88  1.71   1.97   2.57 
 #> 
 #> evans :
-#> # A tibble: 3 × 5
+#> # A tibble: 3 x 5
 #>   stat  tstat   `90`    `95`  `99`
 #>   <fct> <dbl>  <dbl>   <dbl> <dbl>
 #> 1 adf   -5.83 -0.413 -0.0812 0.652
@@ -133,7 +135,7 @@ summary(rsim_data)
 #> 3 gsadf  5.99  1.71   1.97   2.57 
 #> 
 #> div :
-#> # A tibble: 3 × 5
+#> # A tibble: 3 x 5
 #>   stat  tstat   `90`    `95`  `99`
 #>   <fct> <dbl>  <dbl>   <dbl> <dbl>
 #> 1 adf   -1.95 -0.413 -0.0812 0.652
@@ -141,7 +143,7 @@ summary(rsim_data)
 #> 3 gsadf  1.34  1.71   1.97   2.57 
 #> 
 #> blan :
-#> # A tibble: 3 × 5
+#> # A tibble: 3 x 5
 #>   stat  tstat   `90`    `95`  `99`
 #>   <fct> <dbl>  <dbl>   <dbl> <dbl>
 #> 1 adf   -5.15 -0.413 -0.0812 0.652
@@ -151,7 +153,7 @@ summary(rsim_data)
 diagnostics(rsim_data)
 #> Using `radf_crit` for `cv`.
 #> 
-#> ── Diagnostics (option = gsadf) ───────────────────────────────── Monte Carlo ──
+#> -- Diagnostics (option = gsadf) --------------------------------- Monte Carlo --
 #> 
 #> psy1:     Rejects H0 at the 1% significance level
 #> psy2:     Rejects H0 at the 1% significance level
@@ -162,7 +164,7 @@ diagnostics(rsim_data)
 datestamp(rsim_data)
 #> Using `radf_crit` for `cv`.
 #> 
-#> ── Datestamp (min_duration = 0) ───────────────────────────────── Monte Carlo ──
+#> -- Datestamp (min_duration = 0) --------------------------------- Monte Carlo --
 #> 
 #> psy1 :
 #>   Start Peak End Duration   Signal Ongoing
@@ -189,6 +191,44 @@ autoplot(rsim_data)
 ```
 
 ![](man/figures/usage-1.png)<!-- -->
+
+### Sparse lag specifications
+
+**exuber-sparse is a fork of the R package exuber** that supports
+explicit sparse augmentation-lag sets while retaining the package name
+`exuber` in R code. Use `lagset` to include specific differenced lags:
+
+``` r
+fit_sparse <- radf(sim_data, lagset = c(1L, 4L))
+attr(fit_sparse, "lagset")
+#> [1] 1 4
+```
+
+Here only lags 1 and 4 are included. In contrast, `lag = 2L` is the
+ordinary contiguous specification containing lags 1 and 2 and is
+equivalent to `lagset = 1:2`.
+
+For fixed sparse inference, use the same lag set and minimum window for
+the observed statistic and its bootstrap critical values:
+
+``` r
+sparse_cv <- radf_wb_cv2(
+  sim_data,
+  minw = attr(fit_sparse, "minw"),
+  nboot = 29L,
+  adflagset = c(1L, 4L),
+  type = "fixed",
+  seed = 756L
+)
+
+autoplot(fit_sparse, cv = sparse_cv)
+```
+
+Thus lags 1 and 4 are used in the observed RADF/BSADF statistic, the
+bootstrap null data-generating process, and the statistic computed from
+every bootstrap path. See `vignette("sparse-lags", package = "exuber")`
+for BSADF extraction, reproducibility, plotting, and sample-size
+considerations.
 
 ------------------------------------------------------------------------
 

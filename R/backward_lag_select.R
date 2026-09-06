@@ -1,3 +1,11 @@
+# Internal backward-elimination step used by the bootstrap lag selector.
+# It starts from the contiguous candidate set 1:`max_lag`, constructs the
+# unit-root-null design, removes the explicit constant because lm() supplies an
+# intercept, and repeatedly drops the term with the largest F-test p-value
+# above `alpha`. Non-estimable terms are candidates for removal. The return is
+# the sorted, unique integer vector of retained differenced lags; this function
+# neither computes RADF/BSADF statistics nor applies the bootstrap-frequency
+# threshold.
 backward_lag_select <- function(
     y,
     max_lag,

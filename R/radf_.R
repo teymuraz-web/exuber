@@ -6,12 +6,33 @@
 #' vector or matrix, or a data.frame. The object should not have any NA values.
 #' @param minw A positive integer. The minimum window size (default =
 #' \eqn{(0.01 + 1.8/\sqrt(T))T}{(0.01 + 1.8 / \sqrtT)T}, where T denotes the sample size).
-#' @param lag A non-negative integer. The lag length of the Augmented Dickey-Fuller regression (default = 0L).
+#' @param lag A non-negative integer. The conventional contiguous lag order of
+#'   the Augmented Dickey-Fuller regression (default = 0L). For example,
+#'   `lag = 3L` includes differenced lags 1, 2, and 3.
+#' @param lagset An optional numeric vector of positive integer-valued lags to
+#'   include explicitly. For example, `lagset = 3L` includes only differenced
+#'   lag 3, `lagset = 1:3` includes lags 1, 2, and 3, and
+#'   `lagset = c(1L, 4L)` includes only lags 1 and 4. Values are sorted and
+#'   deduplicated. An empty vector requests no augmentation lags. Supply either
+#'   a nonzero `lag` or `lagset`, not both.
 #'
 #' @details The \code{radf()} function is vectorized, i.e., it can handle multiple series
 #' at once, to improve efficiency. This property also enables the computation of panel
 #' statistics internally as a by-product of the univariate estimations with minimal
 #' additional cost incurred.
+#'
+#' `lag` and `lagset` are two interfaces to the same regression design. A
+#' contiguous specification such as `lag = 3L` is equivalent to
+#' `lagset = 1:3`; a sparse specification such as `lagset = c(1L, 4L)` is not
+#' a maximum lag order and does not include lags 2 or 3. `lagset` must be
+#' numeric, integer-valued, positive, and free of missing values.
+#'
+#' When `minw` is omitted, the general [psy_minw()] rule is used. A nonempty
+#' sparse specification additionally loses leading observations according to
+#' `max(lagset)` when the regression matrix is embedded. Consequently, a short
+#' sample or a high maximum sparse lag may leave too few observations for a
+#' feasible recursive regression even when the general minimum-window rule has
+#' been applied.
 #'
 #' @return A list that contains the unit root test statistics (sequence):
 #'   \item{adf}{Augmented Dickey-Fuller}
@@ -25,7 +46,9 @@
 #' And attributes:
 #'   \item{mat}{The matrix used in the estimation.}
 #'   \item{index}{The index parsed from the dataset.}
-#'   \item{lag}{The lag used in the estimation.}
+#'   \item{lag}{Zero for an unaugmented fit or the maximum included lag.}
+#'   \item{lagset}{The exact sorted, unique integer lags included in the
+#'     estimation. This is an empty integer vector for an unaugmented fit.}
 #'   \item{n}{The number of rows.}
 #'   \item{minw}{The minimum window used in the estimation.}
 #'   \item{series_names}{The series names.}
@@ -69,6 +92,15 @@
 #'
 #' # For lag = 1 and minimum window = 20
 #' rsim_20 <- radf(sim_data, minw = 20, lag = 1)
+#'
+#' # Include only differenced lags 1 and 4
+#' rsim_sparse <- radf(sim_data, lagset = c(1L, 4L))
+#' attr(rsim_sparse, "lagset")
+#'
+#' # A contiguous order can also be written as an explicit lag set
+#' rsim_lag2 <- radf(sim_data, lag = 2L)
+#' rsim_set2 <- radf(sim_data, lagset = 1:2)
+#' all.equal(rsim_lag2$bsadf, rsim_set2$bsadf)
 #' }
 #######################################################
 radf <- function(data,

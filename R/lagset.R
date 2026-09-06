@@ -1,3 +1,9 @@
+# Normalize the two lag-specification interfaces used by sparse regressions.
+# `lag = p` expands to the contiguous set 1:p. A supplied `lagset` is an
+# explicit included-lag set: it is validated, converted to integer, sorted, and
+# deduplicated. Empty specifications return `integer(0)`. A nonzero `lag` and a
+# supplied `lagset` are mutually exclusive. This helper defines input semantics
+# only; it performs no model or lag selection.
 normalize_lagset <- function(lag = 0L, lagset = NULL) {
   if (!is.null(lagset)) {
     if (!is.numeric(lagset) || anyNA(lagset)) {

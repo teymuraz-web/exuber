@@ -1,3 +1,18 @@
+# Internal bootstrap-stability selector for sparse augmentation lags.
+#
+# This is deliberately not exported and is not a stable user API. It accepts
+# one series, generates `nboot` Phillips-Shi wild-bootstrap paths after
+# `set_rng(seed)`, and applies backward F-test elimination over candidate lags
+# 1:`max_lag`. Marginal inclusion frequencies are the column means of the
+# logical selection matrix; `selected_lags` contains candidates whose frequency
+# is greater than or equal to `threshold`.
+#
+# Joint bootstrap states are retained separately from the marginal selection:
+# each draw is labelled "none" or by comma-separated lag numbers, and
+# `state_frequencies` reports their counts, probabilities, and cumulative
+# probabilities. An empty selected set is returned as `integer(0)`. Supplying
+# the same explicit seed supports reproducible selection results under the same
+# execution configuration.
 radf_wb_lag_select <- function(
     data,
     max_lag = 10L,

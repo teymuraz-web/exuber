@@ -1,3 +1,8 @@
+# Construct the recursive ADF regression matrix for a requested lag design.
+# This helper does not select lags. For a nonempty explicit set it embeds to
+# `max(lagset)`, so the maximum lag determines leading row loss, then retains
+# only the requested differenced-lag columns as `dx_embed<lag>`. The augmented
+# column order is x_lev, ct, x_lag, followed by the selected differences.
 build_design_matrix <- function(x,
                                 lag = 0L,
                                 lagset = NULL) {

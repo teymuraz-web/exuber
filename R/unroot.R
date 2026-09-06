@@ -1,3 +1,7 @@
+# Construct the unit-root-null differenced regression used by bootstrap DGP and
+# backward selection. The matrix contains dy, an explicit constant, and only
+# the requested `dy_lags<lag>` columns. Embedding is governed by the maximum
+# requested lag; no lag selection occurs here.
 unroot_adf_null <- function(x, lag = 0L, lagset = NULL) {
   lagset <- normalize_lagset(
     lag = lag,
@@ -42,6 +46,10 @@ unroot_adf_null <- function(x, lag = 0L, lagset = NULL) {
 }
 
 
+# Construct the ADF differenced regression used by lag-criterion helpers. The
+# matrix contains dy, an explicit constant, the lagged level y, and only the
+# requested `dy_lags<lag>` columns. It shares normalization and maximum-lag
+# alignment with the null design and performs no lag selection.
 unroot_adf <- function(x, lag = 0L, lagset = NULL) {
   lagset <- normalize_lagset(
     lag = lag,

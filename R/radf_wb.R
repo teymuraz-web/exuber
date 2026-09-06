@@ -202,6 +202,25 @@ lag_select_table <- function(data, max_lag) {
 # radf_wb_cv2(sim_data, minw, nboot, lag, tb = NULL)
 
 
+.compute_wb_radf_statistic <- function(ystar, minw, lagset = integer(0)) {
+  effective_lagset <- normalize_lagset(
+    lag = 0L,
+    lagset = lagset
+  )
+
+  yxmat <- build_design_matrix(
+    ystar,
+    lagset = effective_lagset
+  )
+
+  rls_gsadf(
+    yxmat,
+    min_win = minw,
+    lag = as.integer(length(effective_lagset) > 0L)
+  )
+}
+
+
 radf_wb_ps <- function(data,
                          minw,
                          nboot,
@@ -222,14 +241,38 @@ radf_wb_ps <- function(data,
       lagset = adflagset
     )
   }
+
+  # Fixed bootstrap specifications have one canonical lag set for both the
+  # null DGP and the statistic computed from every generated path. Criterion-
+  # selected specifications retain their existing lag-zero statistic path.
+  effective_lagset <- if (type == "fixed") {
+    normalize_lagset(
+      lag = if (is.null(adflagset)) adflag else 0L,
+      lagset = adflagset
+    )
+  } else {
+    integer(0)
+  }
+  statistic_maxlag <- if (length(effective_lagset) == 0L) {
+    0L
+  } else {
+    max(effective_lagset)
+  }
+
   nc <- ncol(y)
   nr <- nrow(y)
   if(!is.null(tb)) {
     assert_positive_int(tb, greater_than = minw)
+    if (statistic_maxlag > 0L) {
+      stop(
+        "`tb` with a nonzero fixed bootstrap lag specification is not supported.",
+        call. = FALSE
+      )
+    }
     nr <- tb
   }
 
-  pointer <- nr - minw
+  pointer <- nr - minw - statistic_maxlag
   snames <- colnames(y)
   adf_crit <- sadf_crit <- gsadf_crit <-
     array(NA, dim = c(nboot, nc), dimnames = list(NULL, snames))
@@ -253,7 +296,7 @@ radf_wb_ps <- function(data,
   for (j in 1:nc) {
     results <- foreach(
       i = 1:nboot,
-      .export = c("rls_gsadf", "unroot", "radf_wb_dgp_ps"),
+      .export = c("rls_gsadf", "radf_wb_dgp_ps", ".compute_wb_radf_statistic"),
       .combine = "cbind",
       .options.snow = pb_opts,
       .inorder = FALSE
@@ -266,8 +309,11 @@ radf_wb_ps <- function(data,
         tb = tb,
         type = type
       )
-      yxmat <- unroot(ystar)
-      rls_gsadf(yxmat, min_win = minw)
+      .compute_wb_radf_statistic(
+        ystar,
+        minw = minw,
+        lagset = effective_lagset
+      )
     }
     adf_crit[, j] <- results[pointer + 1, ]
     sadf_crit[, j] <- results[pointer + 2, ]
@@ -297,7 +343,7 @@ radf_wb_ps <- function(data,
 
 #' Wild Bootstrap Critical Values
 #'
-#' \code{radf_wb_cv} performs the Phillips & Shi (2020) wild bootstrap re-sampling
+#' \code{radf_wb_cv2} performs the Phillips & Shi (2020) wild bootstrap re-sampling
 #' scheme, which is asymptotically robust to non-stationary volatility, to
 #' generate critical values for the recursive unit root tests. \code{radf_wb_distr2}
 #' computes the distribution.
@@ -307,14 +353,32 @@ radf_wb_ps <- function(data,
 #' @param nboot A positive integer. Number of bootstraps (default = 500L).
 #' @param adflag A positive integer. Number of lags when type is "fixed" or number
 #' of max lags when type is either "aic" or "bic".
+#' @param adflagset An optional numeric vector of positive integer-valued
+#' differenced lags used consistently in the bootstrap null data-generating
+#' process and in the statistic computed from every generated path. The values
+#' are sorted and deduplicated. This explicit sparse specification is supported
+#' only when `type = "fixed"`; using it with `type = "aic"` or `"bic"`
+#' raises an error. To match a sparse [radf()] fit, use the same explicit lag
+#' set for `lagset` and `adflagset`, and use the same minimum window.
 #' @param type Character. "fixed" for fixed lag, "aic" or "bic" for automatic lag
 #' selection according to the criterion.
 #' @param tb A positive integer. The simulated sample size.
 #'
 #'
 #' @return  For \code{radf_wb_cv2} a list that contains the critical values for the ADF,
-#' BADF, BSADF and GSADF tests. For \code{radf_wb_distr} a list that
+#' BADF, SADF, BSADF and GSADF tests. For \code{radf_wb_distr2} a list that
 #' contains the ADF, SADF and GSADF distributions.
+#'
+#' @details For a fixed sparse specification, the observed statistic, bootstrap
+#' null data-generating process, and bootstrap statistic must use the same lag
+#' set. For example, an observed fit with `lagset = c(1L, 4L)` is matched by
+#' `adflagset = c(1L, 4L)` and `type = "fixed"`. This function supports a single
+#' fixed lag specification for the full call; it does not select or vary sparse
+#' lag sets over time.
+#'
+#' `radf_wb_cv2()` and `radf_wb_distr2()` implement the Phillips--Shi family.
+#' The separately supported `radf_wb_cv()` and `radf_wb_distr()` functions
+#' implement the Harvey--Leybourne--Sollis--Taylor family.
 #'
 #' @references Phillips, P. C., & Shi, S. (2020). Real time monitoring of
 #' asset markets: Bubbles and crises. In Handbook of Statistics (Vol. 42, pp. 61-80). Elsevier.
@@ -342,6 +406,17 @@ radf_wb_ps <- function(data,
 #' wb2 <- radf_wb_cv2(sim_data, nboot = 600, minw = 20)
 #'
 #'tidy(wb2)
+#'
+#' # Use the same sparse lag set for the observed fit and both bootstrap stages
+#' sparse_fit <- radf(sim_data, lagset = c(1L, 4L))
+#' sparse_cv <- radf_wb_cv2(
+#'   sim_data,
+#'   minw = attr(sparse_fit, "minw"),
+#'   nboot = 29L,
+#'   adflagset = c(1L, 4L),
+#'   type = "fixed",
+#'   seed = 756L
+#' )
 #'
 #' # Simulate distribution
 #' wdist <- radf_wb_distr(sim_data)
@@ -610,5 +685,3 @@ radf_wb_distr <- function(data, minw = NULL, nboot = 500L, dist_rad = FALSE, see
     inherit_attrs(results) %>%
     add_class("radf_distr", "wb_distr")
 }
-
-getwd()

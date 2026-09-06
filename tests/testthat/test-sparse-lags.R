@@ -246,4 +246,51 @@ test_that("empty sparse lag selection is handled", {
   )
 })
 
+test_that("lag and lagset cannot specify two models at once", {
+  y <- seq_len(80)
+
+  expect_error(
+    radf(y, lag = 1L, lagset = c(1L, 4L)),
+    "Supply either `lag` or `lagset`, not both.",
+    fixed = TRUE
+  )
+})
+
+test_that("sparse lagset is normalized in returned metadata", {
+  set.seed(123)
+  y <- cumsum(rnorm(120))
+
+  fit <- radf(y, lagset = c(4, 1, 4))
+
+  expect_identical(attr(fit, "lagset"), c(1L, 4L))
+  expect_identical(attr(fit, "lag"), 4L)
+})
+
+test_that("maximum sparse lag determines recursive output length", {
+  set.seed(123)
+  y <- cumsum(rnorm(120))
+  minw <- 20L
+
+  fit <- radf(y, minw = minw, lagset = c(1L, 4L))
+
+  expect_equal(nrow(fit$bsadf), length(y) - minw - 4L)
+})
+
+test_that("sparse adflagset requires fixed bootstrap type", {
+  set.seed(123)
+  y <- cumsum(rnorm(120))
+
+  expect_error(
+    radf_wb_cv2(
+      y,
+      nboot = 3L,
+      adflagset = c(1L, 4L),
+      type = "aic",
+      seed = 756L
+    ),
+    "`adflagset` is only supported when `type = \"fixed\"`.",
+    fixed = TRUE
+  )
+})
+
 
