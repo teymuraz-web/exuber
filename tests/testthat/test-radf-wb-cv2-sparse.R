@@ -4,7 +4,7 @@ test_that("bootstrap statistic helper exactly matches radf", {
   minw <- 20L
 
   for (lagset in list(c(1L, 4L), 1L, 1:3)) {
-    packed <- exuber:::.compute_wb_radf_statistic(
+    packed <- exubersparse:::.compute_wb_radf_statistic(
       y,
       minw = minw,
       lagset = lagset
@@ -29,7 +29,7 @@ test_that("bootstrap statistic helper preserves lag-zero behavior", {
   minw <- 15L
 
   old <- rls_gsadf(unroot(y), min_win = minw)
-  new <- exuber:::.compute_wb_radf_statistic(
+  new <- exubersparse:::.compute_wb_radf_statistic(
     y,
     minw = minw,
     lagset = integer(0)
@@ -103,18 +103,18 @@ test_that("fixed sparse bootstrap CVs are aligned ordered and reproducible", {
 test_that("non-contiguous bootstrap statistic differs from lag zero", {
   set.seed(904L)
   y <- cumsum(rnorm(120))
-  ystar <- exuber:::radf_wb_dgp_ps(
+  ystar <- exubersparse:::radf_wb_dgp_ps(
     y,
     adflagset = c(1L, 4L),
     type = "fixed"
   )
 
-  sparse <- exuber:::.compute_wb_radf_statistic(
+  sparse <- exubersparse:::.compute_wb_radf_statistic(
     ystar,
     minw = 20L,
     lagset = c(1L, 4L)
   )
-  lag_zero <- exuber:::.compute_wb_radf_statistic(
+  lag_zero <- exubersparse:::.compute_wb_radf_statistic(
     ystar,
     minw = 20L,
     lagset = integer(0)

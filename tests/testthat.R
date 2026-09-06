@@ -1,4 +1,4 @@
 library(testthat)
-library(exuber)
+library(exubersparse)
 
-test_check("exuber")
+test_check("exubersparse")

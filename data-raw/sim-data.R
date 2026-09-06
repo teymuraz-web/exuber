@@ -1,4 +1,4 @@
-library(exuber)
+library(exubersparse)
 library(dplyr)
 
 # sim-data ----------------------------------------------------------------

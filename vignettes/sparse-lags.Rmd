@@ -13,13 +13,13 @@ knitr::opts_chunk$set(
   comment = "#>",
   message = FALSE
 )
-library(exuber)
+library(exubersparse)
 ```
 
 ## Overview
 
-exuber-sparse is a fork of the R package exuber. The installed R package and
-namespace remain `exuber`, while this fork adds explicit sparse augmentation
+exuber-sparse is a fork of the upstream R package exuber. The installed fork
+package and namespace are `exubersparse`, while this fork adds explicit sparse augmentation
 lags to recursive ADF estimation and fixed wild-bootstrap critical values.
 This vignette describes the stable public package workflow.
 
@@ -38,7 +38,7 @@ no augmentation lags. Do not supply `lagset` together with a nonzero `lag`.
 
 ## Basic sparse RADF
 
-The code uses the package name `exuber`:
+The code uses the fork package name `exubersparse`:
 
 ```{r basic-sparse}
 sparse_fit <- radf(sim_data, lagset = c(1L, 4L))

@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 ```
 
 ```{r load, echo=FALSE, message=FALSE}
-library(exuber)
+library(exubersparse)
 options(exuber.show_progress = FALSE)
 library(dplyr)
 library(ggplot2)

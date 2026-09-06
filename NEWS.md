@@ -1,5 +1,9 @@
 # Unreleased
 
+* The exuber-sparse fork's R package is now named `exubersparse`, permitting
+  side-by-side installation with upstream `exuber`. Public statistical
+  function names and behavior are unchanged.
+
 ## Sparse lag support
 
 * `radf()` now documents its implemented `lagset` argument for explicitly

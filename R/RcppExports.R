@@ -2,6 +2,6 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 rls_gsadf <- function(yxmat, min_win, lag = 0L) {
-    .Call(`_exuber_rls_gsadf`, yxmat, min_win, lag)
+    .Call(`_exubersparse_rls_gsadf`, yxmat, min_win, lag)
 }
 

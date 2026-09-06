@@ -1,5 +1,4 @@
-title: exuber
-url: https://kvasilopoulos.github.io/exuber
+title: exubersparse
 
 
 template:
@@ -20,7 +19,7 @@ reference:
 
   - title: Package
     contents:
-      - exuber
+      - exubersparse
       - install_exuberdata
 
   - title: Recursive Augmented Dickey Fuller

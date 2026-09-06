@@ -19,7 +19,7 @@ are given the additional argument `format` which can return the object in either
 `wide` (default) or `long` format. 
 
 ```{r methods, echo = FALSE, message =FALSE, warning=FALSE}
-library(exuber)
+library(exubersparse)
 library(rlang)
 library(purrr)
 library(dplyr)

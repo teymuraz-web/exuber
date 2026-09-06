@@ -61,10 +61,10 @@ get_rng_state <- function(seed) {
 
 retrieve_crit <- function(x) {
   nr <- NROW(index(x))
-  if (nr > 5 && nr <= length(exuber::radf_crit)) {
+  if (nr > 5 && nr <= length(exubersparse::radf_crit)) {
     message_glue("Using `radf_crit` for `cv`.")
-    return(exuber::radf_crit[[nr]])
-  } else if (nr > length(exuber::radf_crit) && nr <= 2000) {
+    return(exubersparse::radf_crit[[nr]])
+  } else if (nr > length(exubersparse::radf_crit) && nr <= 2000) {
     if (requireNamespace("exuberdata", quietly = TRUE)) {
       message_glue("Using `exuberdata::radf_crit2` for `cv`.")
       need_exuberdata()

@@ -1,5 +1,5 @@
 Type: Package
-Package: exuber
+Package: exubersparse
 Title: Econometric Analysis of Explosive Time Series
 Version: 1.1.0
 Authors@R: 

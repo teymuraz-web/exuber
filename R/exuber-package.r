@@ -11,8 +11,11 @@
 #'\code{exuber.global_seed}
 #' - When chosen automatically feeds into all functions with random-number generation. Default: NA
 #'
-#' @name exuber
-#' @useDynLib exuber, .registration = TRUE
+#' `exubersparse` is the R package distributed by the exuber-sparse fork of
+#' upstream `exuber`.
+#'
+#' @name exubersparse
+#' @useDynLib exubersparse, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 #' @docType package
 #' @keywords internal
